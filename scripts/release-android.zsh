@@ -132,17 +132,17 @@ jq -n \
     size: $size,
     publishedAt: $publishedAt,
     releaseNotes: [
-      "修正手機學習頁的 Android 系統返回鍵，現在會先回到篇目列表",
-      "Direct 與 Play 維持同一套件與簽章，不會產生重複 App",
-      "繼續在安裝前核對套件名、版本、大小、SHA-256 與目前 App 簽章"
+      "新增 2026 年北京卷四道名篇名句默寫真題",
+      "真題答案由 OpenAI Codex（GPT-5）獨立作答，並明確標示為非官方",
+      "保留 78 篇離線語料、既有進度與同套件覆蓋升級"
     ],
     mandatory: $mandatory,
     minimumSupportedVersionCode: 1,
     downloadUrl: $apkUrl,
     notes: [
-      "修正手機學習頁的 Android 系統返回鍵，現在會先回到篇目列表",
-      "Direct 與 Play 維持同一套件與簽章，不會產生重複 App",
-      "繼續在安裝前核對套件名、版本、大小、SHA-256 與目前 App 簽章"
+      "新增 2026 年北京卷四道名篇名句默寫真題",
+      "真題答案由 OpenAI Codex（GPT-5）獨立作答，並明確標示為非官方",
+      "保留 78 篇離線語料、既有進度與同套件覆蓋升級"
     ]
   }' > "$RELEASE_DIR/latest.json"
 cp "$RELEASE_DIR/latest.json" "$RELEASE_DIR/release.json"

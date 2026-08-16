@@ -72,6 +72,7 @@ class CorpusRepository(private val context: Context) {
                                             prompt = question.optString("q"),
                                             answer = question.optString("a"),
                                             year = question.optInt("year").takeIf { question.has("year") },
+                                            answerOrigin = question.optString("answerOrigin"),
                                         ),
                                     )
                                 }

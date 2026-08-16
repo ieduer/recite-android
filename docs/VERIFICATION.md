@@ -122,6 +122,19 @@ jq '{siteKey,itemCount,totalStages,manifestVersion,resourceKeyHash}' \
 
 ## 8. Last verified
 
+2026-08-16 candidate checkpoint:
+
+- 0.1.4 / code 5 contains exactly 78 pieces and four 2026 Beijing questions;
+  embedded APK corpus SHA-256 equals
+  `9d87dfe8592ad091ce0766578ede70ec77445e26c7eda6c51a7d86c205f82782`.
+- Direct/Play signed APK and Play AAB build, Direct release lint, JVM tests, R8,
+  package/version, flavor permission and same-certificate checks passed.
+- The answer reveal shows the exact response and, for these four questions,
+  `非官方答案 · OpenAI Codex（GPT-5）本任务独立作答`.
+- Publication is **blocked** because no registered OnePlus phone is connected;
+  the historical IN2020 endpoint refused connection. No R2 alias, update
+  manifest or GitHub release was changed.
+
 2026-07-29：
 
 - AGP 9.2.1 / Gradle 9.6.1 / JDK 17 / API 37 的 Direct release lint、R8 APK 与 Play AAB 构建成功。

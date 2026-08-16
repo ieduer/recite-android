@@ -36,4 +36,5 @@ data class Question(
     val prompt: String,
     val answer: String,
     val year: Int?,
+    val answerOrigin: String = "",
 )

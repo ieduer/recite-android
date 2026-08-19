@@ -882,6 +882,7 @@ private fun QuestionStage(
 ) {
     val question = piece.questions.firstOrNull()
     var answer by rememberSaveable(piece.id, stage) { mutableStateOf("") }
+    var revealed by rememberSaveable(piece.id, stage, "answer") { mutableStateOf(false) }
     val threshold = if (stage == 5) 80 else 60
     Text(if (stage == 5) "綜合測驗 · $threshold 分過關" else "高考真題語境 · $threshold 分過關")
     OutlinedCard(shape = RoundedCornerShape(20.dp)) {
@@ -899,6 +900,29 @@ private fun QuestionStage(
                 style = MaterialTheme.typography.bodyLarge,
                 lineHeight = 27.sp,
             )
+            if (revealed && question != null) {
+                HorizontalDivider()
+                Text(
+                    "本次作答：${question.answer}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (question.answerOrigin.isNotBlank()) {
+                    Text(
+                        "非官方答案 · ${question.answerOrigin}",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.tertiary,
+                    )
+                }
+            }
+        }
+    }
+    if (question != null) {
+        OutlinedButton(
+            onClick = { revealed = !revealed },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(if (revealed) "收起本次作答" else "查看本次作答")
         }
     }
     OutlinedTextField(
@@ -911,7 +935,7 @@ private fun QuestionStage(
         placeholder = { Text("標點與空格不影響評分") },
     )
     Button(
-        onClick = { onSubmit(stage, answer, false) },
+        onClick = { onSubmit(stage, answer, revealed) },
         modifier = Modifier.fillMaxWidth(),
         enabled = answer.isNotBlank(),
     ) {

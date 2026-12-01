@@ -3,6 +3,7 @@ package net.bdfz.recite.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -10,6 +11,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import net.bdfz.recite.LangLangApplication
+import net.bdfz.recite.auth.CallbackOutcome
 import net.bdfz.recite.data.PieceProgressEntity
 import net.bdfz.recite.model.Piece
 import net.bdfz.recite.network.ApiException
@@ -43,6 +45,7 @@ data class ReciteUiState(
     val filter: String = "all",
     val session: AppSession? = null,
     val busy: Boolean = false,
+    val forumSignInBusy: Boolean = false,
     val notice: String = "",
     val feedbackBusy: Boolean = false,
     val feedbackNotice: String = "",
@@ -97,6 +100,9 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
         }
         _uiState.value.session?.let { refreshRemoteProgress(it) }
         checkForUpdate(automatic = true)
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { container.forumSignIn.dropExpired() }
+        }
     }
 
     fun navigate(screen: AppScreen) {
@@ -169,19 +175,103 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         runAccountAction {
-            val session = container.apiClient.login(username, password)
-            container.sessionStore.write(session)
-            val remote = container.apiClient.pullProgress(session)
-            repository.mergeRemote(remote)
-            repository.requestSync()
-            withContext(Dispatchers.Main) {
-                _uiState.value = _uiState.value.copy(
-                    session = session,
-                    notice = "登入成功。",
+            establishSession(container.apiClient.login(username, password))
+        }
+    }
+
+    /**
+     * Starts a browser sign-in: stores a fresh pending attempt and returns the address to open,
+     * or null when sign-in cannot start now.
+     */
+    suspend fun beginForumSignIn(): String? {
+        if (_uiState.value.busy || _uiState.value.session != null) return null
+        _uiState.value = _uiState.value.copy(busy = true, forumSignInBusy = true, notice = "")
+        return try {
+            withContext(Dispatchers.IO) { container.forumSignIn.begin() }
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            _uiState.value = _uiState.value.copy(notice = "暫時無法開始登入，請稍後再試。")
+            null
+        } finally {
+            _uiState.value = _uiState.value.copy(busy = false, forumSignInBusy = false)
+        }
+    }
+
+    fun onForumSignInBrowserUnavailable() {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { runCatching { container.forumSignIn.cancel() } }
+            _uiState.value = _uiState.value.copy(notice = "找不到可用的瀏覽器，請先安裝或啟用瀏覽器。")
+        }
+    }
+
+    /**
+     * Called with the link the browser returned to. A link that does not belong to the pending
+     * attempt changes nothing and shows nothing.
+     */
+    fun handleForumSignInCallback(callbackUri: String?) {
+        viewModelScope.launch {
+            val outcome = withContext(Dispatchers.IO) {
+                runCatching { container.forumSignIn.claim(callbackUri) }
+                    .getOrDefault(CallbackOutcome.Ignored)
+            }
+            when (outcome) {
+                CallbackOutcome.Ignored -> Unit
+                CallbackOutcome.Expired -> showSignInNotice("這次登入已逾時，請再試一次。")
+                CallbackOutcome.Cancelled -> showSignInNotice("已取消登入。")
+                CallbackOutcome.Failed -> showSignInNotice(FORUM_SIGN_IN_FAILED)
+                is CallbackOutcome.Authorized -> finishForumSignIn(outcome)
+            }
+        }
+    }
+
+    private suspend fun finishForumSignIn(authorized: CallbackOutcome.Authorized) {
+        showSignInNotice("")
+        _uiState.value = _uiState.value.copy(busy = true, forumSignInBusy = true)
+        // The pending attempt is already gone, so this one-time code is sent at most once.
+        try {
+            withContext(Dispatchers.IO) {
+                establishSession(
+                    container.apiClient.exchangeForumSignIn(
+                        code = authorized.code,
+                        codeVerifier = authorized.codeVerifier,
+                    ),
                 )
             }
-            refreshLeaderboard(syncCurrentUser = true)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: ApiException) {
+            _uiState.value = _uiState.value.copy(notice = error.message)
+        } catch (_: Exception) {
+            _uiState.value = _uiState.value.copy(notice = FORUM_SIGN_IN_FAILED)
+        } finally {
+            _uiState.value = _uiState.value.copy(busy = false, forumSignInBusy = false)
         }
+    }
+
+    /** Sign-in results belong on the account screen, wherever the app was when it came back. */
+    private fun showSignInNotice(notice: String) {
+        _uiState.value = _uiState.value.copy(
+            screen = AppScreen.ACCOUNT,
+            selectedPieceId = null,
+            notice = notice,
+        )
+    }
+
+    /** What follows any successful sign-in, by password or through the browser. */
+    private suspend fun establishSession(session: AppSession) {
+        container.sessionStore.write(session)
+        container.forumSignIn.cancel()
+        val remote = container.apiClient.pullProgress(session)
+        repository.mergeRemote(remote)
+        repository.requestSync()
+        withContext(Dispatchers.Main) {
+            _uiState.value = _uiState.value.copy(
+                session = session,
+                notice = "登入成功。",
+            )
+        }
+        refreshLeaderboard(syncCurrentUser = true)
     }
 
     fun logout() {
@@ -330,6 +420,10 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
                 _uiState.value = _uiState.value.copy(busy = false)
             }
         }
+    }
+
+    private companion object {
+        const val FORUM_SIGN_IN_FAILED = "登入未完成，請再試一次。"
     }
 }
 

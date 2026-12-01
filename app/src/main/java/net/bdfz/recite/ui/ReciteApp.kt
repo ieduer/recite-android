@@ -142,6 +142,7 @@ private val destinations = listOf(
 fun ReciteApp(
     viewModel: ReciteViewModel,
     windowSizeClass: WindowSizeClass,
+    onForumSignIn: () -> Unit,
 ) {
     val state by viewModel.uiState.collectAsState()
     val compact = windowSizeClass.widthSizeClass == WindowWidthSizeClass.Compact
@@ -200,6 +201,7 @@ fun ReciteApp(
                             state = state,
                             compact = compact,
                             viewModel = viewModel,
+                            onForumSignIn = onForumSignIn,
                         )
                     }
                 }
@@ -213,6 +215,7 @@ private fun MainContent(
     state: ReciteUiState,
     compact: Boolean,
     viewModel: ReciteViewModel,
+    onForumSignIn: () -> Unit,
 ) {
     when (state.screen) {
         AppScreen.LIBRARY -> {
@@ -275,7 +278,7 @@ private fun MainContent(
                 )
             }
         }
-        AppScreen.ACCOUNT -> AccountScreen(state, viewModel)
+        AppScreen.ACCOUNT -> AccountScreen(state, viewModel, onForumSignIn)
     }
 }
 
@@ -1506,9 +1509,14 @@ private fun MetricCard(title: String, value: String, subtitle: String) {
 }
 
 @Composable
-private fun AccountScreen(state: ReciteUiState, viewModel: ReciteViewModel) {
+private fun AccountScreen(
+    state: ReciteUiState,
+    viewModel: ReciteViewModel,
+    onForumSignIn: () -> Unit,
+) {
     var username by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    var passwordFormOpen by rememberSaveable { mutableStateOf(false) }
     var feedbackOpen by rememberSaveable { mutableStateOf(false) }
     var feedbackCategory by rememberSaveable { mutableStateOf("bug") }
     var feedbackTitle by rememberSaveable { mutableStateOf("") }
@@ -1626,49 +1634,73 @@ private fun AccountScreen(state: ReciteUiState, viewModel: ReciteViewModel) {
                                 modifier = Modifier.padding(10.dp).size(26.dp),
                             )
                         }
-                        Column {
-                            Text(
-                                "登入",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                            Text(
-                                "首次登入會自動建立帳號",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                        Text(
+                            "登入",
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
                     }
-                    OutlinedTextField(
-                        value = username,
-                        onValueChange = { username = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Seiue / BDFZ 用戶名") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(16.dp),
-                    )
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        label = { Text("密碼") },
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        shape = RoundedCornerShape(16.dp),
-                    )
                     Button(
-                        onClick = { viewModel.login(username, password) },
+                        onClick = onForumSignIn,
                         enabled = !state.busy,
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(52.dp),
                     ) {
-                        if (state.busy) {
+                        if (state.forumSignInBusy) {
                             CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
                             Spacer(Modifier.width(8.dp))
                         }
-                        Text("登入")
+                        Text("用論壇帳號登入")
+                    }
+                    Text(
+                        "會開啟瀏覽器完成登入，以前的學習記錄可在那裡接回。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(
+                        onClick = { passwordFormOpen = !passwordFormOpen },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (passwordFormOpen) "收起帳號密碼登入" else "使用帳號密碼登入")
+                    }
+                    if (passwordFormOpen) {
+                        Text(
+                            "首次登入會自動建立帳號",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = username,
+                            onValueChange = { username = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Seiue / BDFZ 用戶名") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                        )
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = { password = it },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("密碼") },
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                            shape = RoundedCornerShape(16.dp),
+                        )
+                        FilledTonalButton(
+                            onClick = { viewModel.login(username, password) },
+                            enabled = !state.busy,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp),
+                        ) {
+                            if (state.busy && !state.forumSignInBusy) {
+                                CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                            }
+                            Text("登入")
+                        }
                     }
                 }
             }

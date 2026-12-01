@@ -1,6 +1,7 @@
 package net.bdfz.recite.network
 
 import net.bdfz.recite.BuildConfig
+import net.bdfz.recite.auth.ForumSignIn
 import net.bdfz.recite.data.PieceProgressEntity
 import net.bdfz.recite.ranking.LeaderboardEntry
 import net.bdfz.recite.ranking.LeaderboardSnapshot
@@ -24,6 +25,14 @@ class ReciteApiClient(
         .callTimeout(45, TimeUnit.SECONDS)
         .build(),
 ) {
+    // The one-time code and verifier must reach User Center only, so a redirect is a failure.
+    private val exchangeClient: OkHttpClient by lazy {
+        client.newBuilder()
+            .followRedirects(false)
+            .followSslRedirects(false)
+            .build()
+    }
+
     fun login(username: String, password: String): AppSession {
         val body = JSONObject()
             .put("username", username.trim())
@@ -41,13 +50,47 @@ class ReciteApiClient(
             .map { it.substringBefore(';').trim() }
             .firstOrNull { it.startsWith("bdfz_uc_session=") }
             ?: throw ApiException("登入成功，但伺服器沒有返回 App 會話。")
-        val user = payload.optJSONObject("user") ?: JSONObject()
-        val slug = user.optString("slug").ifBlank { username.trim() }
-        return AppSession(
-            slug = slug,
-            displayName = user.optString("displayName", slug).ifBlank { slug },
-            cookie = cookie,
-        )
+        return sessionOf(payload, cookie, fallbackSlug = username.trim())
+    }
+
+    /**
+     * Trades the one-time code from the browser callback for a User Center session.
+     * Only HTTP 200 with the expected shape counts; the code is single-use, so nothing is retried.
+     */
+    fun exchangeForumSignIn(code: String, codeVerifier: String): AppSession {
+        val body = JSONObject()
+            .put("client", ForumSignIn.CLIENT)
+            .put("code", code)
+            .put("codeVerifier", codeVerifier)
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+        val response = try {
+            executeJson(
+                Request.Builder()
+                    .url("${userCenterUrl.trimEnd('/')}${ForumSignIn.EXCHANGE_PATH}")
+                    .post(body.toRequestBody(PLAIN_JSON))
+                    .build(),
+                exchangeClient,
+            )
+        } catch (error: ApiException) {
+            // The server's own wording is not shown: it is not written for this screen.
+            throw when (error.statusCode) {
+                null -> error
+                401 -> ApiException("這次登入已失效，請再試一次。", 401)
+                else -> ApiException(FORUM_SIGN_IN_FAILED, error.statusCode)
+            }
+        }
+        val payload = response.payload
+        val token = payload.textOrEmpty("token")
+        if (
+            response.code != 200 ||
+            !payload.optBoolean("ok") ||
+            payload.textOrEmpty("client") != ForumSignIn.CLIENT ||
+            !SESSION_TOKEN.matches(token)
+        ) {
+            throw ApiException(FORUM_SIGN_IN_FAILED, response.code)
+        }
+        return sessionOf(payload, cookie = "bdfz_uc_session=$token", fallbackSlug = "")
     }
 
     fun logout(session: AppSession) {
@@ -214,9 +257,22 @@ class ReciteApiClient(
         }
     }
 
-    private fun executeJson(request: Request): JsonResponse {
+    private fun sessionOf(payload: JSONObject, cookie: String, fallbackSlug: String): AppSession {
+        val user = payload.optJSONObject("user") ?: JSONObject()
+        val slug = user.textOrEmpty("slug").ifBlank { fallbackSlug }
+        if (slug.isBlank()) throw ApiException("登入成功，但伺服器沒有返回帳號資料。")
+        return AppSession(
+            slug = slug,
+            displayName = user.textOrEmpty("displayName")
+                .ifBlank { user.textOrEmpty("display_name") }
+                .ifBlank { slug },
+            cookie = cookie,
+        )
+    }
+
+    private fun executeJson(request: Request, httpClient: OkHttpClient = client): JsonResponse {
         try {
-            client.newCall(
+            httpClient.newCall(
                 request.newBuilder()
                     .header("Accept", "application/json")
                     .header("User-Agent", "LangLang-Android/${BuildConfig.VERSION_NAME}")
@@ -230,7 +286,7 @@ class ReciteApiClient(
                         .ifBlank { "請求失敗（HTTP ${response.code}）。" }
                     throw ApiException(message, response.code)
                 }
-                return JsonResponse(payload, response.headers)
+                return JsonResponse(payload, response.headers, response.code)
             }
         } catch (error: ApiException) {
             throw error
@@ -267,12 +323,22 @@ class ReciteApiClient(
     private data class JsonResponse(
         val payload: JSONObject,
         val headers: okhttp3.Headers,
+        val code: Int,
     )
 
     private companion object {
         val JSON = "application/json; charset=utf-8".toMediaType()
+        val PLAIN_JSON = "application/json".toMediaType()
+
+        // RFC 6265 cookie-octet: the token is sent back as a cookie value, so nothing that
+        // could split or extend the Cookie header is accepted.
+        val SESSION_TOKEN = Regex("[\\x21\\x23-\\x2B\\x2D-\\x3A\\x3C-\\x5B\\x5D-\\x7E]{1,4096}")
+        const val FORUM_SIGN_IN_FAILED = "登入未完成，請再試一次。"
     }
 }
+
+/** JSON null and a missing key both read as empty, on Android's org.json as well. */
+private fun JSONObject.textOrEmpty(name: String): String = if (isNull(name)) "" else optString(name)
 
 data class FeedbackReceipt(
     val feedbackId: String,

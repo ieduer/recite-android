@@ -74,11 +74,20 @@ v0.1.2 及以后客户端 fail closed 校验 schema、appId、版本、最低 AP
 ## 发布
 
 ```bash
-scripts/release-android.zsh 0.1.0 1
+scripts/release-android.zsh 0.1.5 6 build     # 建置并暂存候选，不上传任何东西
+# 选定的登记手机以 release/v0.1.5-6/ 里的同一个 APK 验收通过后：
+scripts/release-android.zsh 0.1.5 6 publish   # 只发布已暂存的同一份字节，不重建
 ```
 
-脚本只接受 clean Git tree，先跑测试/lint/release build，再核对 Direct/Play
-package 相同、签章相同且 Play 无侧载权限。发布顺序固定为：
+省略第三个参数等同 `all`（建置后立即发布），只在候选不需要先上实体手机时使用。
+
+脚本只接受 clean Git tree。`build` 先跑测试/lint/release build，再核对
+Direct/Play package 相同、签章相同且 Play 无侧载权限，然后把签名 APK、AAB 与
+`candidate.json`（版本、source commit、SHA-256、大小、签章指纹）放进
+`release/v<VERSION>-<CODE>/`。`publish` 不需要签名变量、不调用 Gradle：它核对
+暂存文件与 `candidate.json`、当前 source commit、包名与版本完全一致后才开始上传，
+所以通过实体手机验收的字节就是公开的字节。`RECITE_GRADLE_FLAGS` 可传入额外的
+Gradle 开关（例如 `--offline`）。发布顺序固定为：
 
 1. 上传 immutable APK 与 `release.json`；
 2. 从公开 immutable URL 回读并核对；

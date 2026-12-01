@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import net.bdfz.recite.LangLangApplication
 import net.bdfz.recite.auth.CallbackOutcome
@@ -79,6 +81,7 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
     private val container = (application as LangLangApplication).container
     private val repository = container.reciteRepository
     private val updateManager = AppUpdateManager(application, container.apiClient)
+    private val forumSignInSteps = Mutex()
     private val _uiState = MutableStateFlow(
         ReciteUiState(
             pieces = repository.pieces,
@@ -100,9 +103,6 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
         }
         _uiState.value.session?.let { refreshRemoteProgress(it) }
         checkForUpdate(automatic = true)
-        viewModelScope.launch(Dispatchers.IO) {
-            runCatching { container.forumSignIn.dropExpired() }
-        }
     }
 
     fun navigate(screen: AppScreen) {
@@ -187,7 +187,7 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
         if (_uiState.value.busy || _uiState.value.session != null) return null
         _uiState.value = _uiState.value.copy(busy = true, forumSignInBusy = true, notice = "")
         return try {
-            withContext(Dispatchers.IO) { container.forumSignIn.begin() }
+            forumSignInStep { container.forumSignIn.begin() }
         } catch (error: CancellationException) {
             throw error
         } catch (_: Exception) {
@@ -200,7 +200,7 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onForumSignInBrowserUnavailable() {
         viewModelScope.launch {
-            withContext(Dispatchers.IO) { runCatching { container.forumSignIn.cancel() } }
+            forumSignInStep { runCatching { container.forumSignIn.cancel() } }
             _uiState.value = _uiState.value.copy(notice = "找不到可用的瀏覽器，請先安裝或啟用瀏覽器。")
         }
     }
@@ -211,7 +211,7 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
      */
     fun handleForumSignInCallback(callbackUri: String?) {
         viewModelScope.launch {
-            val outcome = withContext(Dispatchers.IO) {
+            val outcome = forumSignInStep {
                 runCatching { container.forumSignIn.claim(callbackUri) }
                     .getOrDefault(CallbackOutcome.Ignored)
             }
@@ -248,6 +248,15 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.value = _uiState.value.copy(busy = false, forumSignInBusy = false)
         }
     }
+
+    /**
+     * Reading and writing the pending attempt uses the Keystore and a synchronous disk write, so
+     * it runs off the main thread. The mutex is fair, so steps run in the order they were asked
+     * for: a callback that has just come back is claimed before the expiry sweep of the same
+     * return to the foreground, and an attempt that ran out of time still gets its notice.
+     */
+    private suspend fun <T> forumSignInStep(block: () -> T): T =
+        forumSignInSteps.withLock { withContext(Dispatchers.IO) { block() } }
 
     /** Sign-in results belong on the account screen, wherever the app was when it came back. */
     private fun showSignInNotice(notice: String) {
@@ -392,6 +401,10 @@ class ReciteViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onForeground() {
+        // An attempt nobody came back to finish does not stay on the device past its time limit.
+        viewModelScope.launch {
+            forumSignInStep { runCatching { container.forumSignIn.dropExpired() } }
+        }
         checkForUpdate(automatic = true)
         if (_uiState.value.screen == AppScreen.LEADERBOARD) {
             refreshLeaderboard(syncCurrentUser = _uiState.value.session != null)

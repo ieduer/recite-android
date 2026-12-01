@@ -10,7 +10,8 @@
 - 当前阶段主卡 + 纵向五阶路径，完成、当前与锁定状态清晰分离
 - Room 本地进度库与幂等同步 outbox
 - WorkManager 在网络恢复后同步至 BDFZ User Center
-- Seiue 或既有 BDFZ 用户名登录；首次 Seiue 登录自动建立 User Center 帐号
+- 用论坛帐号登录：经系统浏览器（Custom Tabs）在 User Center 完成，App Link 带一次性授权码返回，PKCE 换取会话
+- Seiue 或既有 BDFZ 用户名登录保留为次要入口；首次 Seiue 登录自动建立 User Center 帐号
 - 原创八段位成长体系；升至殿堂、巅峰后自动切换金色与紫青头像框
 - 原生今日榜与总榜；服务端从已同步进度计算段位值，客户端不能自报分数
 - App 内原生反馈，服务端保存后通过既有 Telegram 路由通知维护者

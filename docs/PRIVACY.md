@@ -4,7 +4,8 @@
 
 用户主动登录后：
 
-- Seiue 或 BDFZ 凭证仅通过 HTTPS 发送到 BDFZ User Center 完成验证；
+- 用论坛帐号登录时，帐号验证在系统浏览器内完成，App 不接触论坛密码，只收到一次性授权码并用它向 BDFZ User Center 换取会话；
+- 使用帐号密码登录时，Seiue 或 BDFZ 凭证仅通过 HTTPS 发送到 BDFZ User Center 完成验证；
 - App 不保存密码；
 - App 只保存 Android Keystore 加密的 User Center 会话；
 - 学习进度会同步 `siteKey`、篇目 key、阶段、分数、尝试次数和时间；

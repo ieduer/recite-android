@@ -122,6 +122,32 @@ jq '{siteKey,itemCount,totalStages,manifestVersion,resourceKeyHash}' \
 
 ## 8. Last verified
 
+2026-12-01（v0.1.5 / code 6，来源 `4dfbdd65ab6df95768bf137f6d5420abc05f71c5`，tag `v0.1.5`）：
+
+- 新增「用論壇帳號登入」：User Center client `recite-android`，App Link
+  `https://my.bdfz.net/native/recite/callback`，PKCE 与一次性交换；原有账号密码登录保留。
+  权限清单与 v0.1.3 完全相同，manifest 多一个回跳 Activity。
+- JDK 17 下 `lintDirectRelease` 0 错误、50 项单元测试通过，Direct／Play release 与 Play AAB
+  构建成功；Direct 与 Play 同包名、同签名，Play 不含侧载权限。
+- 发布分两段：`scripts/release-android.zsh 0.1.5 6 build` 只建置并暂存；`publish` 不重建，
+  上传同一份字节。公开 Direct APK 2,531,532 bytes，SHA-256
+  `3e00c9c4bcf0fab9379491b52d0cf2d28358cec0aae4da09de94cfd38d118a1c`；v1/v2 签名有效，证书
+  SHA-256 `508429787cb0605f73c9fe423324fd14bc60873802f8d5e167d591bfc352fe0d`，与
+  `https://my.bdfz.net/.well-known/assetlinks.json` 所列及 v0.1.3 相同。
+- 2026-12-01T23:24:17Z 生效：immutable APK、`release.json`、bare `latest.apk`、`latest.json`
+  与 GitHub Release [`v0.1.5`](https://github.com/ieduer/recite-android/releases/tag/v0.1.5)
+  的 APK 已逐一公开读回，全部与候选包相同；`latest.json.apkUrl` 指向 immutable URL。
+- OnePlus 9 Pro（hardware serial `c5467d2b`，自报 LE2123，API 34）上已验：从公开 v0.1.3/code 4
+  安装（飞航模式下 78 篇可读、《劝学》完成通读 20%）→ `adb install -r` 覆盖为 exact 候选包，
+  versionCode 6、首次安装时间不变、手机上的 base APK SHA-256 与候选包相同、本机进度保留、
+  只有一个 `net.bdfz.recite.direct`；恢复网络后 `my.bdfz.net` App Link 为 `verified`。
+- **未在手机上验**（owner 2026-12-01 指示「手機app改完不驗收，都直接發布」）：论坛登录往返与
+  回到 App、冷启动回跳、取消与十分钟逾时提示、账号密码登录回归、登录后同步、原生反馈、
+  App 内更新检查、expanded 布局／200% 字级／横竖屏、完整会话的 fatal／ANR 检视。owner 曾在该机
+  打开一次登录页，18 秒后关闭，App 未收到回跳。
+- GitHub Actions run `46769258197`（push `4dfbdd6`）在 `android-actions/setup-android@v3` 步骤失败
+  （sdkmanager 找不到 `tools` 套件），lint／测试步骤没有执行；CI 未替本提交把关，上述检查均为本机结果。
+
 2026-07-29：
 
 - AGP 9.2.1 / Gradle 9.6.1 / JDK 17 / API 37 的 Direct release lint、R8 APK 与 Play AAB 构建成功。

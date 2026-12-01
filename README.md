@@ -85,12 +85,12 @@ RECITE_ANDROID_KEY_PASSWORD
 App 签名密钥交给 Play App Signing；不能让 Google 另建不兼容的 App 签名。
 通道差异只保留在更新方式与侧载权限。
 
-当前公开版本：[`v0.1.3`](https://github.com/ieduer/recite-android/releases/tag/v0.1.3)。
+当前公开版本：[`v0.1.5`](https://github.com/ieduer/recite-android/releases/tag/v0.1.5)（2026-12-01：新增「用論壇帳號登入」，经浏览器完成登录）。
 [固定最新版 APK](https://img.bdfz.net/apps/recite-android/latest.apk) 是 Portal
 与人工下载入口；它是 mutable convenience alias，不是审计或回滚权威。
 安装前使用 [`latest.json`](https://img.bdfz.net/apps/recite-android/latest.json)
 核对版本、size 与 SHA-256，其中 `apkUrl`／`downloadUrl` 始终指向
-[当前 immutable APK](https://img.bdfz.net/apps/recite-android/releases/v0.1.3/94d4ac0c02c5/langlang-0.1.3.apk)。
+[当前 immutable APK](https://img.bdfz.net/apps/recite-android/releases/v0.1.5/3e00c9c4bcf0/langlang-0.1.5.apk)。
 每次发布必须先让 bare `latest.apk` 与该 immutable artifact 完整逐字节一致，
 再移动 `latest.json`；cache-busted URL 不能替代 Portal 实际 bare URL 验收。
 

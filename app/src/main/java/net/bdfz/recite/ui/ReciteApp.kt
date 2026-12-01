@@ -1666,7 +1666,7 @@ private fun AccountScreen(
                     }
                     if (passwordFormOpen) {
                         Text(
-                            "首次登入會自動建立帳號",
+                            "給已有帳號的同學使用；還沒有帳號請用論壇帳號登入",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

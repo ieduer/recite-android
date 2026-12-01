@@ -11,7 +11,7 @@
 - Room 本地进度库与幂等同步 outbox
 - WorkManager 在网络恢复后同步至 BDFZ User Center
 - 用论坛帐号登录：经系统浏览器（Custom Tabs）在 User Center 完成，App Link 带一次性授权码返回，PKCE 换取会话
-- Seiue 或既有 BDFZ 用户名登录保留为次要入口；首次 Seiue 登录自动建立 User Center 帐号
+- Seiue 或既有 BDFZ 用户名登录保留为次要入口，只给已有帐号使用（User Center 自 2026-12-01 起不再由首次 Seiue 登录建立帐号）；新用户用论坛帐号登录
 - 原创八段位成长体系；升至殿堂、巅峰后自动切换金色与紫青头像框
 - 原生今日榜与总榜；服务端从已同步进度计算段位值，客户端不能自报分数
 - App 内原生反馈，服务端保存后通过既有 Telegram 路由通知维护者
